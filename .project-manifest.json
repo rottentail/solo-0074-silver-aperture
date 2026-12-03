@@ -1,0 +1,332 @@
+{
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "transport",
+      "path": "aperture/web",
+      "responsibility": "HTTP 入口、请求长度、JSON 与文件响应"
+    },
+    {
+      "id": "capture",
+      "path": "aperture/capture",
+      "responsibility": "PNG 样本、采集键、扫描角色与合成参考"
+    },
+    {
+      "id": "calibration",
+      "path": "aperture/calibration",
+      "responsibility": "参考响应和活动标定生命周期"
+    },
+    {
+      "id": "correction",
+      "path": "aperture/processing/flatfield.py",
+      "responsibility": "由采集计数生成结果和状态的双平面"
+    },
+    {
+      "id": "result",
+      "path": "aperture/processing/runs.py",
+      "responsibility": "标定快照、产物摘要、结果身份"
+    },
+    {
+      "id": "planes",
+      "path": "aperture/processing/planes.py",
+      "responsibility": "双平面类型和语义验证"
+    },
+    {
+      "id": "window",
+      "path": "aperture/processing/window.py",
+      "responsibility": "原点、左闭右开边界与栅格切片"
+    },
+    {
+      "id": "presentation",
+      "path": "aperture/presentation",
+      "responsibility": "显示窗、剖面、区域统计和差分"
+    },
+    {
+      "id": "packets",
+      "path": "aperture/packets",
+      "responsibility": "裁区包生成和独立重算"
+    },
+    {
+      "id": "repository",
+      "path": "aperture/repository.py",
+      "responsibility": "目录与像素载荷同时持久化"
+    },
+    {
+      "id": "desk",
+      "path": "web",
+      "responsibility": "在浏览器操作并保持预览和交付裁区一致"
+    }
+  ],
+  "workflows": [
+    {
+      "id": "capture",
+      "name": "读入帧",
+      "entry": "POST /api/aperture/frames",
+      "success": "相同角色和采集键下复用内容身份",
+      "failure": "拒绝彩色输入",
+      "steps": [
+        "检查 PNG 和采集键",
+        "相同角色和采集键下复用内容身份"
+      ],
+      "module_ids": [
+        "capture",
+        "transport",
+        "repository"
+      ],
+      "verification": "python scripts/walkthrough.py capture"
+    },
+    {
+      "id": "assess",
+      "name": "参考评价",
+      "entry": "POST /api/aperture/assess",
+      "success": "有效域汇报饱和和跨度计数",
+      "failure": "拒绝错位深或设定",
+      "steps": [
+        "匹配参考角色和采集键",
+        "有效域汇报饱和和跨度计数"
+      ],
+      "module_ids": [
+        "transport",
+        "capture",
+        "calibration",
+        "repository"
+      ],
+      "verification": "python scripts/walkthrough.py assess"
+    },
+    {
+      "id": "publish",
+      "name": "发布标定",
+      "entry": "POST /api/aperture/profiles",
+      "success": "持久化独立标定记录",
+      "failure": "拒绝零有效响应",
+      "steps": [
+        "重算有效参考",
+        "持久化独立标定记录"
+      ],
+      "module_ids": [
+        "transport",
+        "capture",
+        "calibration",
+        "repository"
+      ],
+      "verification": "python scripts/walkthrough.py publish"
+    },
+    {
+      "id": "retire",
+      "name": "停用标定",
+      "entry": "POST /api/aperture/retire",
+      "success": "旧结果仍由其标定快照说明",
+      "failure": "新校正返回停用冲突",
+      "steps": [
+        "活动标定进入停用",
+        "旧结果仍由其标定快照说明"
+      ],
+      "module_ids": [
+        "transport",
+        "calibration",
+        "result",
+        "repository",
+        "presentation"
+      ],
+      "verification": "python scripts/walkthrough.py retire"
+    },
+    {
+      "id": "correct",
+      "name": "全幅校正",
+      "entry": "POST /api/aperture/correct",
+      "success": "生成 16 位图、状态图和摘要",
+      "failure": "拒绝不同采集键",
+      "steps": [
+        "取扫描和标定的固定参考",
+        "生成 16 位图、状态图和摘要"
+      ],
+      "module_ids": [
+        "transport",
+        "capture",
+        "calibration",
+        "correction",
+        "result",
+        "repository"
+      ],
+      "verification": "python scripts/walkthrough.py correct"
+    },
+    {
+      "id": "preview",
+      "name": "前后预览",
+      "entry": "POST /api/aperture/view",
+      "success": "灰阶图与可选异常色层",
+      "failure": "拒绝无效显示窗",
+      "steps": [
+        "共同裁区与显示窗映射",
+        "灰阶图与可选异常色层"
+      ],
+      "module_ids": [
+        "transport",
+        "capture",
+        "planes",
+        "window",
+        "presentation",
+        "desk"
+      ],
+      "verification": "python scripts/walkthrough.py preview"
+    },
+    {
+      "id": "measure",
+      "name": "区域量测",
+      "entry": "POST /api/aperture/view",
+      "success": "按有效域计算直方与均值",
+      "failure": "拒绝出界，零有效时显示无均值",
+      "steps": [
+        "根据原坐标裁区",
+        "按有效域计算直方与均值"
+      ],
+      "module_ids": [
+        "transport",
+        "repository",
+        "planes",
+        "window",
+        "presentation"
+      ],
+      "verification": "python scripts/walkthrough.py measure"
+    },
+    {
+      "id": "line",
+      "name": "扫描线剖面",
+      "entry": "POST /api/aperture/line",
+      "success": "返回原始、校正和状态的对应样本",
+      "failure": "拒绝裁区外的扫描线",
+      "steps": [
+        "从裁区确定原行或原列",
+        "返回原始、校正和状态的对应样本"
+      ],
+      "module_ids": [
+        "transport",
+        "capture",
+        "planes",
+        "window",
+        "presentation"
+      ],
+      "verification": "python scripts/walkthrough.py line"
+    },
+    {
+      "id": "compare",
+      "name": "同源对照",
+      "entry": "POST /api/aperture/compare",
+      "success": "在有效交集算 B−A 并解释独有域",
+      "failure": "拒绝不同原扫",
+      "steps": [
+        "验证两记录共享同一原扫描",
+        "在有效交集算 B−A 并解释独有域"
+      ],
+      "module_ids": [
+        "transport",
+        "repository",
+        "planes",
+        "window",
+        "presentation",
+        "desk"
+      ],
+      "verification": "python scripts/walkthrough.py compare"
+    },
+    {
+      "id": "export",
+      "name": "裁区包交付",
+      "entry": "POST /api/aperture/export",
+      "success": "生成含来源、范围和摘要的可复算 ZIP",
+      "failure": "拒绝越界裁切",
+      "steps": [
+        "裁剪对齐的双平面",
+        "生成含来源、范围和摘要的可复算 ZIP"
+      ],
+      "module_ids": [
+        "transport",
+        "repository",
+        "planes",
+        "window",
+        "packets",
+        "presentation"
+      ],
+      "verification": "python scripts/walkthrough.py export"
+    },
+    {
+      "id": "verify",
+      "name": "独立核验",
+      "entry": "POST /api/aperture/verify",
+      "success": "校验摘要、位深、尺寸和有效域统计",
+      "failure": "拒绝载荷篡改或占位语义冲突",
+      "steps": [
+        "解析受限 ZIP 和清单",
+        "校验摘要、位深、尺寸和有效域统计"
+      ],
+      "module_ids": [
+        "transport",
+        "capture",
+        "packets",
+        "planes",
+        "window",
+        "presentation"
+      ],
+      "verification": "python scripts/walkthrough.py verify"
+    },
+    {
+      "id": "demo",
+      "name": "合成演示",
+      "entry": "POST /api/aperture/demo",
+      "success": "重复演示复用校正历史",
+      "failure": "演示重载不覆盖标定状态",
+      "steps": [
+        "从固定种子合成灰度扫描与两组参考",
+        "重复演示复用校正历史"
+      ],
+      "module_ids": [
+        "transport",
+        "capture",
+        "calibration",
+        "correction",
+        "result",
+        "repository"
+      ],
+      "verification": "python scripts/walkthrough.py demo"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      {
+        "id": "idempotency",
+        "description": "可复跑演示依赖固定传感器输入，也依赖活动与历史结果的区别"
+      },
+      {
+        "id": "policy_rules",
+        "description": "直方图外的有效值仍属于区域统计，图内的失效占位值不计"
+      },
+      {
+        "id": "versioning_audit",
+        "description": "标定身份冻结定标参数和参考，空参考不可留下可用记录"
+      },
+      {
+        "id": "state_machine",
+        "description": "新校正资格和已生成结果的可解释性有不同生命周期"
+      },
+      {
+        "id": "batch_transaction",
+        "description": "参考资格、采集计数与输出可表示范围共同决定每个样本的意义"
+      },
+      {
+        "id": "snapshot_consistency",
+        "description": "可读灰阶是显示映射，下游数值必须取原校正计数和状态"
+      },
+      {
+        "id": "lineage",
+        "description": "同尺寸不足以证明同源，差值必须区分两边独有有效域"
+      },
+      {
+        "id": "export_freeze",
+        "description": "只交付局部像素时仍保留整幅来源身份与坐标"
+      },
+      {
+        "id": "error_propagation",
+        "description": "摘要一致只能证明绑定，数值语义还要单独验证"
+      }
+    ]
+  }
+}

@@ -1,0 +1,2060 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "游戏、图形与多媒体",
+  "project_subdirection": "图像处理",
+  "supported_task_types": [
+    "功能开发",
+    "功能优化",
+    "质量保障",
+    "技术讨论"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "单对参考建档、曝光键、有效域和裁区组合已贯通，可支持多帧标定、坏点衍生和拼接等独立能力。",
+      "source_anchors": [
+        "aperture/calibration/reference.py",
+        "aperture/processing/flatfield.py",
+        "aperture/processing/planes.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "标定标尺、同源差分及裁区交付均已有完整行为，可在维持旧输入语义下扩展工作流。",
+      "source_anchors": [
+        "aperture/calibration/profiles.py",
+        "aperture/presentation/comparison.py",
+        "aperture/packets/packet.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "原始像素、数值输出与状态、预览、交付提供可独立推导的多层检查。",
+      "source_anchors": [
+        "scripts/walkthrough.py",
+        "aperture/processing/flatfield.py",
+        "aperture/packets/verify.py"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "全幅参考均值、PNG 解码、事务发布与局部读取构成容量演进决策。",
+      "source_anchors": [
+        "aperture/calibration/reference.py",
+        "aperture/processing/planes.py",
+        "aperture/repository.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "冻结前生产走查通过，未核实仍存在且满足困难级条件的缺陷。",
+      "source_anchors": [
+        "scripts/walkthrough.py"
+      ]
+    },
+    "代码重构": {
+      "status": "unsupported",
+      "reason": "考虑过领域平面与持久化编码拆分。当前最短合格路径仍是将现有双平面验证包一层接口，缺少足以改变责任选择的第二种真实调用。",
+      "source_anchors": [
+        "aperture/processing/planes.py",
+        "aperture/repository.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "PNG 解码库和 NumPy 已固定；缺少明确迁移目标与受影响的真实旧格式。",
+      "source_anchors": [
+        "requirements.txt",
+        "aperture/capture/png.py"
+      ]
+    },
+    "项目维护": {
+      "status": "unsupported",
+      "reason": "现有运行与数据口径已有说明，未建立有分歧证据影响发布决策的维护场景。",
+      "source_anchors": [
+        "README.md",
+        "PROJECT_SPEC.md"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "unsupported",
+      "reason": "现场错误与数值回放已能定向具体输入，未核实存在多解释、需跨职责佐证的真实观测；分析名额分配给技术讨论。",
+      "source_anchors": [
+        "scripts/walkthrough.py",
+        "aperture/web/server.py"
+      ]
+    },
+    "部署运维": {
+      "status": "unsupported",
+      "reason": "本机进程和单文件 SQLite 允许重启，没有部署拓扑、升级交接或运维故障基线。",
+      "source_anchors": [
+        "aperture/__main__.py",
+        "aperture/repository.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "unsupported",
+      "reason": "备选的裁区复核交接主要依赖已生成的量测和交付，剩余工作是整理结果，未成立独立图像处理判断。",
+      "source_anchors": [
+        "aperture/presentation/result_view.py",
+        "aperture/packets/packet.py"
+      ]
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "minimum_anchors": {},
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "frame",
+      "label": "灰度帧",
+      "relations": [
+        "acquisition",
+        "repository"
+      ],
+      "invariants": [
+        "PNG 内容、设备、曝光、尺寸、位深和角色决定身份"
+      ]
+    },
+    {
+      "id": "acquisition",
+      "label": "采集键",
+      "relations": [
+        "frame",
+        "calibration"
+      ],
+      "invariants": [
+        "校正必须精确匹配位深和全幅尺寸"
+      ]
+    },
+    {
+      "id": "response",
+      "label": "空窗响应",
+      "relations": [
+        "frame",
+        "calibration"
+      ],
+      "invariants": [
+        "饱和参考从比例尺剔除"
+      ]
+    },
+    {
+      "id": "calibration",
+      "label": "标定",
+      "relations": [
+        "response",
+        "result"
+      ],
+      "invariants": [
+        "停用以后禁止新用，历史说明独立保存"
+      ]
+    },
+    {
+      "id": "result",
+      "label": "校正记录",
+      "relations": [
+        "calibration",
+        "frame",
+        "planes"
+      ],
+      "invariants": [
+        "记录与两个平面一并提交"
+      ]
+    },
+    {
+      "id": "planes",
+      "label": "标量与状态平面",
+      "relations": [
+        "result",
+        "crop"
+      ],
+      "invariants": [
+        "有效计数和含义必须按状态解释"
+      ]
+    },
+    {
+      "id": "crop",
+      "label": "裁区",
+      "relations": [
+        "result",
+        "packet"
+      ],
+      "invariants": [
+        "在原图坐标内采用半开矩形"
+      ]
+    },
+    {
+      "id": "comparison",
+      "label": "标定差异",
+      "relations": [
+        "result",
+        "crop"
+      ],
+      "invariants": [
+        "只比较相同扫描的共同有效域"
+      ]
+    },
+    {
+      "id": "packet",
+      "label": "裁区图版",
+      "relations": [
+        "crop",
+        "planes"
+      ],
+      "invariants": [
+        "平面摘要、位深、维度和量测可复核"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "frame",
+      "states": [
+        "candidate",
+        "registered",
+        "rejected"
+      ],
+      "transitions": [
+        "candidate->registered",
+        "candidate->rejected"
+      ],
+      "invariants": [
+        "角色或 PNG 不合法时不登记"
+      ]
+    },
+    {
+      "subject": "calibration",
+      "states": [
+        "active",
+        "retired"
+      ],
+      "transitions": [
+        "active->retired"
+      ],
+      "invariants": [
+        "停用不可再用于新校正"
+      ]
+    },
+    {
+      "subject": "response",
+      "states": [
+        "compatible",
+        "usable",
+        "unusable"
+      ],
+      "transitions": [
+        "compatible->usable",
+        "compatible->unusable"
+      ],
+      "invariants": [
+        "有效参考为零时可以评价、不能发布"
+      ]
+    },
+    {
+      "subject": "result",
+      "states": [
+        "requested",
+        "published",
+        "rejected"
+      ],
+      "transitions": [
+        "requested->published",
+        "requested->rejected"
+      ],
+      "invariants": [
+        "双平面和目录一起提交"
+      ]
+    },
+    {
+      "subject": "packet",
+      "states": [
+        "received",
+        "verified",
+        "rejected"
+      ],
+      "transitions": [
+        "received->verified",
+        "received->rejected"
+      ],
+      "invariants": [
+        "必须独立复算像素及状态统计"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "内容认领与复用",
+      "occupied_by": [
+        "capture",
+        "demo"
+      ],
+      "available": true
+    },
+    {
+      "family": "像素资格与量测口径",
+      "occupied_by": [
+        "assess",
+        "measure"
+      ],
+      "available": true
+    },
+    {
+      "family": "标定版本与绑定",
+      "occupied_by": [
+        "publish"
+      ],
+      "available": true
+    },
+    {
+      "family": "标定生命周期",
+      "occupied_by": [
+        "retire"
+      ],
+      "available": true
+    },
+    {
+      "family": "双平面原子提交",
+      "occupied_by": [
+        "correct"
+      ],
+      "available": true
+    },
+    {
+      "family": "显示与测量分离",
+      "occupied_by": [
+        "preview"
+      ],
+      "available": true
+    },
+    {
+      "family": "原坐标及来源关系",
+      "occupied_by": [
+        "line",
+        "compare"
+      ],
+      "available": true
+    },
+    {
+      "family": "裁区图版交付",
+      "occupied_by": [
+        "export"
+      ],
+      "available": true
+    },
+    {
+      "family": "通道验证与失败传播",
+      "occupied_by": [
+        "verify"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "seam-ensemble-masters",
+      "anchor": "aperture/calibration/reference.py:assess",
+      "entry": "POST /api/aperture/assess",
+      "distinct_outcome": "多组暗、亮参考生成可消费标定",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "seam-dark-exposure-model",
+      "anchor": "aperture/processing/runs.py:execute",
+      "entry": "POST /api/aperture/correct",
+      "distinct_outcome": "带曝光可用域的暗响应模型",
+      "mechanism": "batch_transaction"
+    },
+    {
+      "id": "seam-defect-repair",
+      "anchor": "aperture/processing/runs.py:execute",
+      "entry": "POST /api/aperture/correct",
+      "distinct_outcome": "坏点修补图和修补来源",
+      "mechanism": "batch_transaction"
+    },
+    {
+      "id": "seam-strip-stitch",
+      "anchor": "aperture/presentation/comparison.py:difference",
+      "entry": "POST /api/aperture/compare",
+      "distinct_outcome": "长片拼接和覆盖图",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "seam-normalization-roi",
+      "anchor": "aperture/calibration/profiles.py:publish",
+      "entry": "POST /api/aperture/profiles",
+      "distinct_outcome": "参考支持域编辑及定标复算",
+      "mechanism": "versioning_audit"
+    },
+    {
+      "id": "seam-contrast-compare",
+      "anchor": "aperture/presentation/comparison.py:difference",
+      "entry": "POST /api/aperture/compare",
+      "distinct_outcome": "标定的差分空间结构诊断",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "seam-review-zone-export",
+      "anchor": "aperture/packets/packet.py:export",
+      "entry": "POST /api/aperture/export",
+      "distinct_outcome": "裁区图版的统一覆盖索引",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "seam-role-acquisition",
+      "anchor": "aperture/capture/frames.py:ingest",
+      "entry": "POST /api/aperture/frames",
+      "distinct_outcome": "一批采集输入的角色与曝光配对计划",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "seam-field-failure",
+      "anchor": "aperture/calibration/reference.py:assess",
+      "entry": "POST /api/aperture/assess",
+      "distinct_outcome": "空窗失效区的方位级定位",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "seam-profile-retire",
+      "anchor": "aperture/calibration/profiles.py:retire",
+      "entry": "POST /api/aperture/retire",
+      "distinct_outcome": "标定接任时的同源校正影响图",
+      "mechanism": "state_machine"
+    },
+    {
+      "id": "seam-shared-levels",
+      "anchor": "aperture/presentation/preview.py:display",
+      "entry": "POST /api/aperture/view",
+      "distinct_outcome": "多张扫描的一致显示灰阶估计",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "seam-hist-empty",
+      "anchor": "aperture/presentation/stats.py:histogram",
+      "entry": "POST /api/aperture/view",
+      "distinct_outcome": "指定材质区域的灰阶范围估计",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "seam-profile-coordinates",
+      "anchor": "aperture/presentation/profile_line.py:samples",
+      "entry": "POST /api/aperture/line",
+      "distinct_outcome": "沿操作者给出的折线量测强度",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "seam-packet-origin",
+      "anchor": "aperture/packets/verify.py:verify",
+      "entry": "POST /api/aperture/verify",
+      "distinct_outcome": "将本机原图对应信息与外来交付包并排核对",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "seam-demonstration",
+      "anchor": "aperture/capture/demo.py:populate",
+      "entry": "POST /api/aperture/demo",
+      "distinct_outcome": "可重复采集面板生成曝光阶梯输入",
+      "mechanism": "idempotency"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "capture",
+      "description": "同一文件的名称视为说明，但采集角色和设定影响身份",
+      "observable_failure": "错把另一个采集键的数据用在参考"
+    },
+    {
+      "workflow_id": "assess",
+      "description": "空窗饱和不能参与均值，弱跨度也不能伪装成较暗的有效处",
+      "observable_failure": "预览评价误准入错误参考"
+    },
+    {
+      "workflow_id": "publish",
+      "description": "标定身份冻结定标参数和参考，空参考不可留下可用记录",
+      "observable_failure": "弱场进入下游全幅校正"
+    },
+    {
+      "workflow_id": "retire",
+      "description": "新校正资格和已生成结果的可解释性有不同生命周期",
+      "observable_failure": "停用前后消费者看到错误资格或无法读取旧产物"
+    },
+    {
+      "workflow_id": "correct",
+      "description": "参考资格、采集计数与输出可表示范围共同决定每个样本的意义",
+      "observable_failure": "看起来相同的零被误用成信号"
+    },
+    {
+      "workflow_id": "preview",
+      "description": "可读灰阶是显示映射，下游数值必须取原校正计数和状态",
+      "observable_failure": "调整显示灰阶后改变实测结果"
+    },
+    {
+      "workflow_id": "measure",
+      "description": "直方图外的有效值仍属于区域统计，图内的失效占位值不计",
+      "observable_failure": "直方及均值与真实有效像素域不符"
+    },
+    {
+      "workflow_id": "line",
+      "description": "视窗局部索引不能代替传感器坐标",
+      "observable_failure": "原图指示行与数值采样不符"
+    },
+    {
+      "workflow_id": "compare",
+      "description": "同尺寸不足以证明同源，差值必须区分两边独有有效域",
+      "observable_failure": "两个占位灰度相减被报告为实测差"
+    },
+    {
+      "workflow_id": "export",
+      "description": "只交付局部像素时仍保留整幅来源身份与坐标",
+      "observable_failure": "接收方不能定位对应的物理区域"
+    },
+    {
+      "workflow_id": "verify",
+      "description": "摘要一致只能证明绑定，数值语义还要单独验证",
+      "observable_failure": "重写摘要的失效平面在接收端被当成可信灰度"
+    },
+    {
+      "workflow_id": "demo",
+      "description": "可复跑演示依赖固定传感器输入，也依赖活动与历史结果的区别",
+      "observable_failure": "演示每次重建记录或使停用标定再次激活"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "dev-ensemble-masters",
+      "task_type": "功能开发",
+      "capability_family": "像素资格与量测口径",
+      "subject": "参考帧支持度",
+      "state": "帧栈候选",
+      "invariant": "角色聚合时保留单位置支持度",
+      "observable": "多组暗、亮参考生成可消费标定",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "assess"
+      ],
+      "source_anchors": [
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "assess"
+        ]
+      },
+      "extension_seam_id": "seam-ensemble-masters"
+    },
+    {
+      "id": "opt-ensemble-masters",
+      "task_type": "功能优化",
+      "capability_family": "像素资格与量测口径",
+      "subject": "参考帧支持度",
+      "state": "帧栈候选",
+      "invariant": "角色聚合时保留单位置支持度",
+      "observable": "暂态参考异常导致整对返工",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "assess"
+      ],
+      "source_anchors": [
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "assess"
+        ]
+      }
+    },
+    {
+      "id": "qa-ensemble-masters",
+      "task_type": "质量保障",
+      "capability_family": "像素资格与量测口径",
+      "subject": "参考帧支持度",
+      "state": "帧栈候选",
+      "invariant": "角色聚合时保留单位置支持度",
+      "observable": "同支撑而异异常位置的参考反例",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "assess"
+      ],
+      "source_anchors": [
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "assess"
+        ]
+      }
+    },
+    {
+      "id": "discuss-ensemble-masters",
+      "task_type": "技术讨论",
+      "capability_family": "像素资格与量测口径",
+      "subject": "参考帧支持度",
+      "state": "帧栈候选",
+      "invariant": "角色聚合时保留单位置支持度",
+      "observable": "参考栈聚合的支持域和相关噪声约束",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "assess"
+      ],
+      "source_anchors": [
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "assess"
+        ]
+      }
+    },
+    {
+      "id": "dev-dark-exposure-model",
+      "task_type": "功能开发",
+      "capability_family": "双平面原子提交",
+      "subject": "曝光键与暗项",
+      "state": "不同曝光",
+      "invariant": "分子与分母使用相应曝光的暗样本",
+      "observable": "带曝光可用域的暗响应模型",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "correct"
+      ],
+      "source_anchors": [
+        "aperture/processing/runs.py",
+        "aperture/processing/flatfield.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/processing/runs.py",
+          "aperture/processing/flatfield.py"
+        ],
+        "functions": [
+          "execute"
+        ]
+      },
+      "extension_seam_id": "seam-dark-exposure-model"
+    },
+    {
+      "id": "opt-dark-exposure-model",
+      "task_type": "功能优化",
+      "capability_family": "双平面原子提交",
+      "subject": "曝光键与暗项",
+      "state": "不同曝光",
+      "invariant": "分子与分母使用相应曝光的暗样本",
+      "observable": "校正前说明同机曝光拒绝的具体差项",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "correct"
+      ],
+      "source_anchors": [
+        "aperture/processing/runs.py",
+        "aperture/processing/flatfield.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/processing/runs.py",
+          "aperture/processing/flatfield.py"
+        ],
+        "functions": [
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "qa-dark-exposure-model",
+      "task_type": "质量保障",
+      "capability_family": "双平面原子提交",
+      "subject": "曝光键与暗项",
+      "state": "不同曝光",
+      "invariant": "分子与分母使用相应曝光的暗样本",
+      "observable": "两个曝光极端和区间内暗估计基准",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "correct"
+      ],
+      "source_anchors": [
+        "aperture/processing/runs.py",
+        "aperture/processing/flatfield.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/processing/runs.py",
+          "aperture/processing/flatfield.py"
+        ],
+        "functions": [
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "discuss-dark-exposure-model",
+      "task_type": "技术讨论",
+      "capability_family": "双平面原子提交",
+      "subject": "曝光键与暗项",
+      "state": "不同曝光",
+      "invariant": "分子与分母使用相应曝光的暗样本",
+      "observable": "完整图与逐位置暗系数的空间代价",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "correct"
+      ],
+      "source_anchors": [
+        "aperture/processing/runs.py",
+        "aperture/processing/flatfield.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/processing/runs.py",
+          "aperture/processing/flatfield.py"
+        ],
+        "functions": [
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "dev-defect-repair",
+      "task_type": "功能开发",
+      "capability_family": "双平面原子提交",
+      "subject": "异常码与正确灰度",
+      "state": "失效像素",
+      "invariant": "衍生像素继承可追溯来源",
+      "observable": "坏点修补图和修补来源",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "correct"
+      ],
+      "source_anchors": [
+        "aperture/processing/runs.py",
+        "aperture/processing/flatfield.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/processing/runs.py",
+          "aperture/processing/flatfield.py"
+        ],
+        "functions": [
+          "execute"
+        ]
+      },
+      "extension_seam_id": "seam-defect-repair"
+    },
+    {
+      "id": "opt-defect-repair",
+      "task_type": "功能优化",
+      "capability_family": "双平面原子提交",
+      "subject": "异常码与正确灰度",
+      "state": "失效像素",
+      "invariant": "衍生像素继承可追溯来源",
+      "observable": "对已执行校正按严重性给出保留或重扫评估",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "correct"
+      ],
+      "source_anchors": [
+        "aperture/processing/runs.py",
+        "aperture/processing/flatfield.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/processing/runs.py",
+          "aperture/processing/flatfield.py"
+        ],
+        "functions": [
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "qa-defect-repair",
+      "task_type": "质量保障",
+      "capability_family": "双平面原子提交",
+      "subject": "异常码与正确灰度",
+      "state": "失效像素",
+      "invariant": "衍生像素继承可追溯来源",
+      "observable": "相同灰阶值和不同状态的反例",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "correct"
+      ],
+      "source_anchors": [
+        "aperture/processing/runs.py",
+        "aperture/processing/flatfield.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/processing/runs.py",
+          "aperture/processing/flatfield.py"
+        ],
+        "functions": [
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "discuss-defect-repair",
+      "task_type": "技术讨论",
+      "capability_family": "双平面原子提交",
+      "subject": "异常码与正确灰度",
+      "state": "失效像素",
+      "invariant": "衍生像素继承可追溯来源",
+      "observable": "修补结构沿扫描线传播时对状态平面的保留方式",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "correct"
+      ],
+      "source_anchors": [
+        "aperture/processing/runs.py",
+        "aperture/processing/flatfield.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/processing/runs.py",
+          "aperture/processing/flatfield.py"
+        ],
+        "functions": [
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "dev-strip-stitch",
+      "task_type": "功能开发",
+      "capability_family": "原坐标及来源关系",
+      "subject": "相同原点与对照资格",
+      "state": "偏移扫描",
+      "invariant": "叠接使用映射后有效交集",
+      "observable": "长片拼接和覆盖图",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "aperture/presentation/comparison.py",
+        "aperture/presentation/result_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/comparison.py",
+          "aperture/presentation/result_view.py"
+        ],
+        "functions": [
+          "difference"
+        ]
+      },
+      "extension_seam_id": "seam-strip-stitch"
+    },
+    {
+      "id": "opt-strip-stitch",
+      "task_type": "功能优化",
+      "capability_family": "原坐标及来源关系",
+      "subject": "相同原点与对照资格",
+      "state": "偏移扫描",
+      "invariant": "叠接使用映射后有效交集",
+      "observable": "两次对照的对称读数不丢失状态含义",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "aperture/presentation/comparison.py",
+        "aperture/presentation/result_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/comparison.py",
+          "aperture/presentation/result_view.py"
+        ],
+        "functions": [
+          "difference"
+        ]
+      }
+    },
+    {
+      "id": "qa-strip-stitch",
+      "task_type": "质量保障",
+      "capability_family": "原坐标及来源关系",
+      "subject": "相同原点与对照资格",
+      "state": "偏移扫描",
+      "invariant": "叠接使用映射后有效交集",
+      "observable": "交换 A/B 检查符号与独有有效域转置",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "aperture/presentation/comparison.py",
+        "aperture/presentation/result_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/comparison.py",
+          "aperture/presentation/result_view.py"
+        ],
+        "functions": [
+          "difference"
+        ]
+      }
+    },
+    {
+      "id": "discuss-strip-stitch",
+      "task_type": "技术讨论",
+      "capability_family": "原坐标及来源关系",
+      "subject": "相同原点与对照资格",
+      "state": "偏移扫描",
+      "invariant": "叠接使用映射后有效交集",
+      "observable": "预校正拼接与逐幅校正合成的顺序代价",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "aperture/presentation/comparison.py",
+        "aperture/presentation/result_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/comparison.py",
+          "aperture/presentation/result_view.py"
+        ],
+        "functions": [
+          "difference"
+        ]
+      }
+    },
+    {
+      "id": "dev-normalization-roi",
+      "task_type": "功能开发",
+      "capability_family": "标定版本与绑定",
+      "subject": "参考有效域和尺度",
+      "state": "候选参考区",
+      "invariant": "标尺采样域和可用域各自明确",
+      "observable": "参考支持域编辑及定标复算",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "aperture/calibration/profiles.py",
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/profiles.py",
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      },
+      "extension_seam_id": "seam-normalization-roi"
+    },
+    {
+      "id": "opt-normalization-roi",
+      "task_type": "功能优化",
+      "capability_family": "标定版本与绑定",
+      "subject": "参考有效域和尺度",
+      "state": "候选参考区",
+      "invariant": "标尺采样域和可用域各自明确",
+      "observable": "多片指定区域发布并判定分歧",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "aperture/calibration/profiles.py",
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/profiles.py",
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "qa-normalization-roi",
+      "task_type": "质量保障",
+      "capability_family": "标定版本与绑定",
+      "subject": "参考有效域和尺度",
+      "state": "候选参考区",
+      "invariant": "标尺采样域和可用域各自明确",
+      "observable": "混合有效与饱和参考的整数分数预期",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "aperture/calibration/profiles.py",
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/profiles.py",
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "discuss-normalization-roi",
+      "task_type": "技术讨论",
+      "capability_family": "标定版本与绑定",
+      "subject": "参考有效域和尺度",
+      "state": "候选参考区",
+      "invariant": "标尺采样域和可用域各自明确",
+      "observable": "分块标定如何全幅维持同一尺度",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "aperture/calibration/profiles.py",
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/profiles.py",
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "dev-contrast-compare",
+      "task_type": "功能开发",
+      "capability_family": "原坐标及来源关系",
+      "subject": "差分交集",
+      "state": "同源两版",
+      "invariant": "灰阶残差只来自共同有效样本",
+      "observable": "标定的差分空间结构诊断",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "aperture/presentation/comparison.py",
+        "aperture/presentation/result_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/comparison.py",
+          "aperture/presentation/result_view.py"
+        ],
+        "functions": [
+          "difference"
+        ]
+      },
+      "extension_seam_id": "seam-contrast-compare"
+    },
+    {
+      "id": "opt-contrast-compare",
+      "task_type": "功能优化",
+      "capability_family": "原坐标及来源关系",
+      "subject": "差分交集",
+      "state": "同源两版",
+      "invariant": "灰阶残差只来自共同有效样本",
+      "observable": "分离整体灰阶漂移与局部残差",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "aperture/presentation/comparison.py",
+        "aperture/presentation/result_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/comparison.py",
+          "aperture/presentation/result_view.py"
+        ],
+        "functions": [
+          "difference"
+        ]
+      }
+    },
+    {
+      "id": "qa-contrast-compare",
+      "task_type": "质量保障",
+      "capability_family": "原坐标及来源关系",
+      "subject": "差分交集",
+      "state": "同源两版",
+      "invariant": "灰阶残差只来自共同有效样本",
+      "observable": "异常遮罩改变有效像素分母时验证共同域",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "aperture/presentation/comparison.py",
+        "aperture/presentation/result_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/comparison.py",
+          "aperture/presentation/result_view.py"
+        ],
+        "functions": [
+          "difference"
+        ]
+      }
+    },
+    {
+      "id": "discuss-contrast-compare",
+      "task_type": "技术讨论",
+      "capability_family": "原坐标及来源关系",
+      "subject": "差分交集",
+      "state": "同源两版",
+      "invariant": "灰阶残差只来自共同有效样本",
+      "observable": "比例残差与信号区间的可比性",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "aperture/presentation/comparison.py",
+        "aperture/presentation/result_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/comparison.py",
+          "aperture/presentation/result_view.py"
+        ],
+        "functions": [
+          "difference"
+        ]
+      }
+    },
+    {
+      "id": "dev-review-zone-export",
+      "task_type": "功能开发",
+      "capability_family": "裁区图版交付",
+      "subject": "裁区坐标和像素归属",
+      "state": "重叠裁区",
+      "invariant": "坐标系中同一点只计一次覆盖面积",
+      "observable": "裁区图版的统一覆盖索引",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "export"
+      ],
+      "source_anchors": [
+        "aperture/packets/packet.py",
+        "aperture/processing/window.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/packets/packet.py",
+          "aperture/processing/window.py"
+        ],
+        "functions": [
+          "export"
+        ]
+      },
+      "extension_seam_id": "seam-review-zone-export"
+    },
+    {
+      "id": "opt-review-zone-export",
+      "task_type": "功能优化",
+      "capability_family": "裁区图版交付",
+      "subject": "裁区坐标和像素归属",
+      "state": "重叠裁区",
+      "invariant": "坐标系中同一点只计一次覆盖面积",
+      "observable": "导出多个裁区及可核验的物理并集",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "export"
+      ],
+      "source_anchors": [
+        "aperture/packets/packet.py",
+        "aperture/processing/window.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/packets/packet.py",
+          "aperture/processing/window.py"
+        ],
+        "functions": [
+          "export"
+        ]
+      }
+    },
+    {
+      "id": "qa-review-zone-export",
+      "task_type": "质量保障",
+      "capability_family": "裁区图版交付",
+      "subject": "裁区坐标和像素归属",
+      "state": "重叠裁区",
+      "invariant": "坐标系中同一点只计一次覆盖面积",
+      "observable": "裁区偏移导致外观相同、来源坐标不同的反例",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "export"
+      ],
+      "source_anchors": [
+        "aperture/packets/packet.py",
+        "aperture/processing/window.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/packets/packet.py",
+          "aperture/processing/window.py"
+        ],
+        "functions": [
+          "export"
+        ]
+      }
+    },
+    {
+      "id": "discuss-review-zone-export",
+      "task_type": "技术讨论",
+      "capability_family": "裁区图版交付",
+      "subject": "裁区坐标和像素归属",
+      "state": "重叠裁区",
+      "invariant": "坐标系中同一点只计一次覆盖面积",
+      "observable": "逐区编码与共享覆盖的核验成本",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "export"
+      ],
+      "source_anchors": [
+        "aperture/packets/packet.py",
+        "aperture/processing/window.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/packets/packet.py",
+          "aperture/processing/window.py"
+        ],
+        "functions": [
+          "export"
+        ]
+      }
+    },
+    {
+      "id": "dev-role-acquisition",
+      "task_type": "功能开发",
+      "capability_family": "内容认领与复用",
+      "subject": "灰度编码与采集角色",
+      "state": "导入输入",
+      "invariant": "内容相同但采集角色和设定可区分",
+      "observable": "一批采集输入的角色与曝光配对计划",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "capture"
+      ],
+      "source_anchors": [
+        "aperture/capture/frames.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/capture/frames.py"
+        ],
+        "functions": [
+          "ingest"
+        ]
+      },
+      "extension_seam_id": "seam-role-acquisition"
+    },
+    {
+      "id": "opt-role-acquisition",
+      "task_type": "功能优化",
+      "capability_family": "内容认领与复用",
+      "subject": "灰度编码与采集角色",
+      "state": "导入输入",
+      "invariant": "内容相同但采集角色和设定可区分",
+      "observable": "有歧义的同设备参考候选预览",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "capture"
+      ],
+      "source_anchors": [
+        "aperture/capture/frames.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/capture/frames.py"
+        ],
+        "functions": [
+          "ingest"
+        ]
+      }
+    },
+    {
+      "id": "qa-role-acquisition",
+      "task_type": "质量保障",
+      "capability_family": "内容认领与复用",
+      "subject": "灰度编码与采集角色",
+      "state": "导入输入",
+      "invariant": "内容相同但采集角色和设定可区分",
+      "observable": "相同字节换角色和曝光后的身份关系",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "capture"
+      ],
+      "source_anchors": [
+        "aperture/capture/frames.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/capture/frames.py"
+        ],
+        "functions": [
+          "ingest"
+        ]
+      }
+    },
+    {
+      "id": "discuss-role-acquisition",
+      "task_type": "技术讨论",
+      "capability_family": "内容认领与复用",
+      "subject": "灰度编码与采集角色",
+      "state": "导入输入",
+      "invariant": "内容相同但采集角色和设定可区分",
+      "observable": "原始字节身份和解码像素身份的兼容边界",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "capture"
+      ],
+      "source_anchors": [
+        "aperture/capture/frames.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/capture/frames.py"
+        ],
+        "functions": [
+          "ingest"
+        ]
+      }
+    },
+    {
+      "id": "dev-field-failure",
+      "task_type": "功能开发",
+      "capability_family": "像素资格与量测口径",
+      "subject": "空窗响应与有效域",
+      "state": "整体弱响应",
+      "invariant": "饱和优先于范围阈值",
+      "observable": "空窗失效区的方位级定位",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "assess"
+      ],
+      "source_anchors": [
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "assess"
+        ]
+      },
+      "extension_seam_id": "seam-field-failure"
+    },
+    {
+      "id": "opt-field-failure",
+      "task_type": "功能优化",
+      "capability_family": "像素资格与量测口径",
+      "subject": "空窗响应与有效域",
+      "state": "整体弱响应",
+      "invariant": "饱和优先于范围阈值",
+      "observable": "参考评价切换阈值时说明失效原因变化",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "assess"
+      ],
+      "source_anchors": [
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "assess"
+        ]
+      }
+    },
+    {
+      "id": "qa-field-failure",
+      "task_type": "质量保障",
+      "capability_family": "像素资格与量测口径",
+      "subject": "空窗响应与有效域",
+      "state": "整体弱响应",
+      "invariant": "饱和优先于范围阈值",
+      "observable": "从独立数值推导饱和优先及跨度计数",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "assess"
+      ],
+      "source_anchors": [
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "assess"
+        ]
+      }
+    },
+    {
+      "id": "discuss-field-failure",
+      "task_type": "技术讨论",
+      "capability_family": "像素资格与量测口径",
+      "subject": "空窗响应与有效域",
+      "state": "整体弱响应",
+      "invariant": "饱和优先于范围阈值",
+      "observable": "全局阈值与分区阈值对连续性的影响",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "assess"
+      ],
+      "source_anchors": [
+        "aperture/calibration/reference.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/reference.py"
+        ],
+        "functions": [
+          "assess"
+        ]
+      }
+    },
+    {
+      "id": "dev-profile-retire",
+      "task_type": "功能开发",
+      "capability_family": "标定生命周期",
+      "subject": "标定历史与参与资格",
+      "state": "旧校正读回",
+      "invariant": "旧结果解释固定且拒绝新用退休标定",
+      "observable": "标定接任时的同源校正影响图",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "retire"
+      ],
+      "source_anchors": [
+        "aperture/calibration/profiles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/profiles.py"
+        ],
+        "functions": [
+          "retire"
+        ]
+      },
+      "extension_seam_id": "seam-profile-retire"
+    },
+    {
+      "id": "opt-profile-retire",
+      "task_type": "功能优化",
+      "capability_family": "标定生命周期",
+      "subject": "标定历史与参与资格",
+      "state": "旧校正读回",
+      "invariant": "旧结果解释固定且拒绝新用退休标定",
+      "observable": "停用前列出剩余同采集键可消费选择",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "retire"
+      ],
+      "source_anchors": [
+        "aperture/calibration/profiles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/profiles.py"
+        ],
+        "functions": [
+          "retire"
+        ]
+      }
+    },
+    {
+      "id": "qa-profile-retire",
+      "task_type": "质量保障",
+      "capability_family": "标定生命周期",
+      "subject": "标定历史与参与资格",
+      "state": "旧校正读回",
+      "invariant": "旧结果解释固定且拒绝新用退休标定",
+      "observable": "重启前后冻结来源与新资格保持",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "retire"
+      ],
+      "source_anchors": [
+        "aperture/calibration/profiles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/profiles.py"
+        ],
+        "functions": [
+          "retire"
+        ]
+      }
+    },
+    {
+      "id": "discuss-profile-retire",
+      "task_type": "技术讨论",
+      "capability_family": "标定生命周期",
+      "subject": "标定历史与参与资格",
+      "state": "旧校正读回",
+      "invariant": "旧结果解释固定且拒绝新用退休标定",
+      "observable": "撤回标定与既有派生产物的处置策略",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "retire"
+      ],
+      "source_anchors": [
+        "aperture/calibration/profiles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/calibration/profiles.py"
+        ],
+        "functions": [
+          "retire"
+        ]
+      }
+    },
+    {
+      "id": "dev-shared-levels",
+      "task_type": "功能开发",
+      "capability_family": "显示与测量分离",
+      "subject": "显示窗和真实采集计数",
+      "state": "同尺度显示",
+      "invariant": "显示映射不能改变任何原始证据",
+      "observable": "多张扫描的一致显示灰阶估计",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "preview"
+      ],
+      "source_anchors": [
+        "aperture/presentation/preview.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/preview.py"
+        ],
+        "functions": [
+          "display"
+        ]
+      },
+      "extension_seam_id": "seam-shared-levels"
+    },
+    {
+      "id": "opt-shared-levels",
+      "task_type": "功能优化",
+      "capability_family": "显示与测量分离",
+      "subject": "显示窗和真实采集计数",
+      "state": "同尺度显示",
+      "invariant": "显示映射不能改变任何原始证据",
+      "observable": "共同有效域驱动一组前后图的显示区间",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "preview"
+      ],
+      "source_anchors": [
+        "aperture/presentation/preview.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/preview.py"
+        ],
+        "functions": [
+          "display"
+        ]
+      }
+    },
+    {
+      "id": "qa-shared-levels",
+      "task_type": "质量保障",
+      "capability_family": "显示与测量分离",
+      "subject": "显示窗和真实采集计数",
+      "state": "同尺度显示",
+      "invariant": "显示映射不能改变任何原始证据",
+      "observable": "8/16 位视觉相同但原始计数不同的预览证据",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "preview"
+      ],
+      "source_anchors": [
+        "aperture/presentation/preview.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/preview.py"
+        ],
+        "functions": [
+          "display"
+        ]
+      }
+    },
+    {
+      "id": "discuss-shared-levels",
+      "task_type": "技术讨论",
+      "capability_family": "显示与测量分离",
+      "subject": "显示窗和真实采集计数",
+      "state": "同尺度显示",
+      "invariant": "显示映射不能改变任何原始证据",
+      "observable": "共享显示窗与独立对比窗的可比性",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "preview"
+      ],
+      "source_anchors": [
+        "aperture/presentation/preview.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/preview.py"
+        ],
+        "functions": [
+          "display"
+        ]
+      }
+    },
+    {
+      "id": "dev-hist-empty",
+      "task_type": "功能开发",
+      "capability_family": "像素资格与量测口径",
+      "subject": "直方和有效域分母",
+      "state": "裁区量测",
+      "invariant": "窗外有效值仍参与有效统计",
+      "observable": "指定材质区域的灰阶范围估计",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "measure"
+      ],
+      "source_anchors": [
+        "aperture/presentation/stats.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/stats.py"
+        ],
+        "functions": [
+          "histogram"
+        ]
+      },
+      "extension_seam_id": "seam-hist-empty"
+    },
+    {
+      "id": "opt-hist-empty",
+      "task_type": "功能优化",
+      "capability_family": "像素资格与量测口径",
+      "subject": "直方和有效域分母",
+      "state": "裁区量测",
+      "invariant": "窗外有效值仍参与有效统计",
+      "observable": "细化混合位深的直方坐标解释",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "measure"
+      ],
+      "source_anchors": [
+        "aperture/presentation/stats.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/stats.py"
+        ],
+        "functions": [
+          "histogram"
+        ]
+      }
+    },
+    {
+      "id": "qa-hist-empty",
+      "task_type": "质量保障",
+      "capability_family": "像素资格与量测口径",
+      "subject": "直方和有效域分母",
+      "state": "裁区量测",
+      "invariant": "窗外有效值仍参与有效统计",
+      "observable": "空窗与全零有效场分开计数",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "measure"
+      ],
+      "source_anchors": [
+        "aperture/presentation/stats.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/stats.py"
+        ],
+        "functions": [
+          "histogram"
+        ]
+      }
+    },
+    {
+      "id": "discuss-hist-empty",
+      "task_type": "技术讨论",
+      "capability_family": "像素资格与量测口径",
+      "subject": "直方和有效域分母",
+      "state": "裁区量测",
+      "invariant": "窗外有效值仍参与有效统计",
+      "observable": "精确直方与区间压缩对低信号判读的影响",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "measure"
+      ],
+      "source_anchors": [
+        "aperture/presentation/stats.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/stats.py"
+        ],
+        "functions": [
+          "histogram"
+        ]
+      }
+    },
+    {
+      "id": "dev-profile-coordinates",
+      "task_type": "功能开发",
+      "capability_family": "原坐标及来源关系",
+      "subject": "原图坐标与局部裁区",
+      "state": "边界采样",
+      "invariant": "报告坐标与原传感器一致",
+      "observable": "沿操作者给出的折线量测强度",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "line"
+      ],
+      "source_anchors": [
+        "aperture/presentation/profile_line.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/profile_line.py"
+        ],
+        "functions": [
+          "samples"
+        ]
+      },
+      "extension_seam_id": "seam-profile-coordinates"
+    },
+    {
+      "id": "opt-profile-coordinates",
+      "task_type": "功能优化",
+      "capability_family": "原坐标及来源关系",
+      "subject": "原图坐标与局部裁区",
+      "state": "边界采样",
+      "invariant": "报告坐标与原传感器一致",
+      "observable": "跨数个相接窗口的扫描线连续读取",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "line"
+      ],
+      "source_anchors": [
+        "aperture/presentation/profile_line.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/profile_line.py"
+        ],
+        "functions": [
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "qa-profile-coordinates",
+      "task_type": "质量保障",
+      "capability_family": "原坐标及来源关系",
+      "subject": "原图坐标与局部裁区",
+      "state": "边界采样",
+      "invariant": "报告坐标与原传感器一致",
+      "observable": "非零原点的行列转置及边界证据",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "line"
+      ],
+      "source_anchors": [
+        "aperture/presentation/profile_line.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/profile_line.py"
+        ],
+        "functions": [
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "discuss-profile-coordinates",
+      "task_type": "技术讨论",
+      "capability_family": "原坐标及来源关系",
+      "subject": "原图坐标与局部裁区",
+      "state": "边界采样",
+      "invariant": "报告坐标与原传感器一致",
+      "observable": "逐线解码和持久化行列访问的差异",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "line"
+      ],
+      "source_anchors": [
+        "aperture/presentation/profile_line.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/presentation/profile_line.py"
+        ],
+        "functions": [
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "dev-packet-origin",
+      "task_type": "功能开发",
+      "capability_family": "通道验证与失败传播",
+      "subject": "清单、图像和可信边界",
+      "state": "交付包开封",
+      "invariant": "摘要、灰度语义与外部来源是不同保证",
+      "observable": "将本机原图对应信息与外来交付包并排核对",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "aperture/packets/verify.py",
+        "aperture/processing/planes.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/packets/verify.py",
+          "aperture/processing/planes.py"
+        ],
+        "functions": [
+          "verify"
+        ]
+      },
+      "extension_seam_id": "seam-packet-origin"
+    },
+    {
+      "id": "opt-packet-origin",
+      "task_type": "功能优化",
+      "capability_family": "通道验证与失败传播",
+      "subject": "清单、图像和可信边界",
+      "state": "交付包开封",
+      "invariant": "摘要、灰度语义与外部来源是不同保证",
+      "observable": "核验失败后定位同一窗口中损坏的通道",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "aperture/packets/verify.py",
+        "aperture/processing/planes.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/packets/verify.py",
+          "aperture/processing/planes.py"
+        ],
+        "functions": [
+          "verify"
+        ]
+      }
+    },
+    {
+      "id": "qa-packet-origin",
+      "task_type": "质量保障",
+      "capability_family": "通道验证与失败传播",
+      "subject": "清单、图像和可信边界",
+      "state": "交付包开封",
+      "invariant": "摘要、灰度语义与外部来源是不同保证",
+      "observable": "像素、状态和坐标被分别篡改并重算摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "aperture/packets/verify.py",
+        "aperture/processing/planes.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/packets/verify.py",
+          "aperture/processing/planes.py"
+        ],
+        "functions": [
+          "verify"
+        ]
+      }
+    },
+    {
+      "id": "discuss-packet-origin",
+      "task_type": "技术讨论",
+      "capability_family": "通道验证与失败传播",
+      "subject": "清单、图像和可信边界",
+      "state": "交付包开封",
+      "invariant": "摘要、灰度语义与外部来源是不同保证",
+      "observable": "离线包自校验与可信台账的独立核验范围",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "aperture/packets/verify.py",
+        "aperture/processing/planes.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/packets/verify.py",
+          "aperture/processing/planes.py"
+        ],
+        "functions": [
+          "verify"
+        ]
+      }
+    },
+    {
+      "id": "dev-demonstration",
+      "task_type": "功能开发",
+      "capability_family": "内容认领与复用",
+      "subject": "合成采集和标定参数",
+      "state": "重复演示",
+      "invariant": "同环境复用数据且保留现有活动资格",
+      "observable": "可重复采集面板生成曝光阶梯输入",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "demo"
+      ],
+      "source_anchors": [
+        "aperture/capture/demo.py",
+        "aperture/capture/synthetic.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/capture/demo.py",
+          "aperture/capture/synthetic.py"
+        ],
+        "functions": [
+          "populate"
+        ]
+      },
+      "extension_seam_id": "seam-demonstration"
+    },
+    {
+      "id": "opt-demonstration",
+      "task_type": "功能优化",
+      "capability_family": "内容认领与复用",
+      "subject": "合成采集和标定参数",
+      "state": "重复演示",
+      "invariant": "同环境复用数据且保留现有活动资格",
+      "observable": "演示保存多套已执行校正并可重载成组对照",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "demo"
+      ],
+      "source_anchors": [
+        "aperture/capture/demo.py",
+        "aperture/capture/synthetic.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/capture/demo.py",
+          "aperture/capture/synthetic.py"
+        ],
+        "functions": [
+          "populate"
+        ]
+      }
+    },
+    {
+      "id": "qa-demonstration",
+      "task_type": "质量保障",
+      "capability_family": "内容认领与复用",
+      "subject": "合成采集和标定参数",
+      "state": "重复演示",
+      "invariant": "同环境复用数据且保留现有活动资格",
+      "observable": "合成案例中死点、亮斑、场漂移的区分证据",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "demo"
+      ],
+      "source_anchors": [
+        "aperture/capture/demo.py",
+        "aperture/capture/synthetic.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/capture/demo.py",
+          "aperture/capture/synthetic.py"
+        ],
+        "functions": [
+          "populate"
+        ]
+      }
+    },
+    {
+      "id": "discuss-demonstration",
+      "task_type": "技术讨论",
+      "capability_family": "内容认领与复用",
+      "subject": "合成采集和标定参数",
+      "state": "重复演示",
+      "invariant": "同环境复用数据且保留现有活动资格",
+      "observable": "合成预览代表性与实际灰度传感器特性差距",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "demo"
+      ],
+      "source_anchors": [
+        "aperture/capture/demo.py",
+        "aperture/capture/synthetic.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "aperture/capture/demo.py",
+          "aperture/capture/synthetic.py"
+        ],
+        "functions": [
+          "populate"
+        ]
+      }
+    }
+  ]
+}

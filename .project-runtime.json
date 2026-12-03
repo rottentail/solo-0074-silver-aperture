@@ -1,0 +1,62 @@
+{
+  "language": "Python + HTML/CSS/JavaScript",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".css",
+    ".js"
+  ],
+  "build_command": "python -m compileall -q aperture scripts && node --check web/api.js && node --check web/desk.js && node --check web/readings.js",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "capture",
+      "command": "python scripts/walkthrough.py capture"
+    },
+    {
+      "workflow_id": "assess",
+      "command": "python scripts/walkthrough.py assess"
+    },
+    {
+      "workflow_id": "publish",
+      "command": "python scripts/walkthrough.py publish"
+    },
+    {
+      "workflow_id": "retire",
+      "command": "python scripts/walkthrough.py retire"
+    },
+    {
+      "workflow_id": "correct",
+      "command": "python scripts/walkthrough.py correct"
+    },
+    {
+      "workflow_id": "preview",
+      "command": "python scripts/walkthrough.py preview"
+    },
+    {
+      "workflow_id": "measure",
+      "command": "python scripts/walkthrough.py measure"
+    },
+    {
+      "workflow_id": "line",
+      "command": "python scripts/walkthrough.py line"
+    },
+    {
+      "workflow_id": "compare",
+      "command": "python scripts/walkthrough.py compare"
+    },
+    {
+      "workflow_id": "export",
+      "command": "python scripts/walkthrough.py export"
+    },
+    {
+      "workflow_id": "verify",
+      "command": "python scripts/walkthrough.py verify"
+    },
+    {
+      "workflow_id": "demo",
+      "command": "python scripts/walkthrough.py demo"
+    }
+  ]
+}

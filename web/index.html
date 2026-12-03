@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>银窗 · 胶片扫描校正台</title><link rel="stylesheet" href="/desk.css"></head>
+<body>
+<header class="masthead"><div class="brand"><div class="mark" aria-hidden="true"><i></i></div><div><strong>银窗</strong><span>胶片扫描校正台</span></div></div><div class="head-actions"><button id="demo">载入演示</button><button id="open-import" class="primary">＋ 导入灰度帧</button></div></header>
+<main>
+  <div class="titlebar"><div><h1>扫描校正</h1><p id="subtitle">选择或导入扫描、遮光和空窗帧。</p></div><p id="notice" role="status" aria-live="polite"></p></div>
+  <div class="desk">
+    <aside class="bench panel" aria-label="采集与标定">
+      <div class="panel-head"><h2>采集与标定</h2></div>
+      <div class="controls">
+        <label for="scan">扫描帧</label><select id="scan"></select>
+        <label for="dark">遮光参考</label><select id="dark"></select>
+        <label for="flat">空窗参考</label><select id="flat"></select>
+        <label for="floor">最小有效跨度</label><input id="floor" type="number" min="1" max="65535" value="512">
+        <div class="button-pair"><button id="assess">评价参考</button><button id="publish">发布标定</button></div>
+        <output id="reference"></output>
+        <hr>
+        <label for="profile">活动标定</label><select id="profile"></select>
+        <div class="button-pair"><button id="retire" class="quiet">停用</button><button id="correct" class="primary">执行校正</button></div>
+        <label for="result">校正记录</label><select id="result"></select>
+      </div>
+    </aside>
+    <section class="viewport" aria-label="图像预览">
+      <div class="viewport-head"><div class="tabs" role="group" aria-label="比较方式"><button id="show-pair" aria-pressed="true">前后对照</button><button id="show-diff" aria-pressed="false">标定差异</button></div><label class="overlay-toggle"><input id="overlay" type="checkbox" checked> 异常叠层</label></div>
+      <div class="diff-controls" id="diff-controls" hidden><label for="alternate">另一校正记录</label><select id="alternate"></select><button id="compare">生成差异图</button></div>
+      <div class="image-area" id="pair"><figure><div class="well"><img id="original" alt="原始扫描" hidden></div><figcaption>原始扫描</figcaption></figure><figure><div class="well"><img id="corrected" alt="校正结果" hidden></div><figcaption>校正结果</figcaption></figure></div>
+      <div id="difference" class="image-area single" hidden><figure><div class="well"><img id="difference-image" alt="标定差异图" hidden></div><figcaption id="difference-stats">选择同源校正记录进行对照</figcaption><small class="diff-key">灰：相等 · 红：增亮 · 蓝：减暗 · 黄：仅当前有效 · 绿：仅另一侧有效 · 深灰：双方失效</small></figure></div>
+      <div class="viewport-foot"><span id="geometry">— × — 像素</span><span id="window-text">全幅传感器坐标</span></div>
+    </section>
+    <aside class="panel inspector" aria-label="裁区与交付">
+      <div class="panel-head"><h2>裁区与交付</h2></div>
+      <div class="controls">
+        <fieldset><legend>传感器裁区</legend><div class="coordinates"><label>X<input id="x" type="number" min="0" value="0"></label><label>Y<input id="y" type="number" min="0" value="0"></label><label>宽<input id="width" type="number" min="1"></label><label>高<input id="height" type="number" min="1"></label></div></fieldset>
+        <fieldset><legend>显示灰阶</legend><div class="coordinates"><label>黑位<input id="black" type="number" min="0" value="0"></label><label>白位<input id="white" type="number" min="1" value="65535"></label></div></fieldset>
+        <div class="button-pair"><button id="reset-window">重置全幅</button><button id="apply-window">应用</button></div>
+        <hr>
+        <fieldset><legend>扫描线剖面</legend><div class="coordinates"><select id="axis" aria-label="剖面方向"><option value="row">横向行</option><option value="column">纵向列</option></select><input id="coordinate" type="number" min="0" value="0" aria-label="原图坐标"></div></fieldset>
+        <button id="line">读取剖面</button>
+        <hr>
+        <button id="export" class="primary">下载裁区包</button><button id="open-verify">核验交付包</button>
+      </div>
+    </aside>
+    <section class="panel analysis" aria-label="区域量测"><div class="panel-head"><h2>区域量测</h2><span id="range-text">有效像素灰阶直方</span></div><div class="readings"><div class="graph"><div id="histogram" class="histogram" role="img" aria-label="灰阶直方图"></div><div class="axis"><span id="hist-low">0</span><span id="hist-high">65535</span></div><p id="outside"></p></div><div class="numbers"><div id="metrics" class="metrics"></div><ul id="status-legend" class="status-legend"></ul></div></div><div id="line-result" class="line-result" hidden></div></section>
+  </div>
+</main>
+<dialog id="import-dialog"><form id="frame-form"><h2>导入灰度帧</h2><label>PNG 文件<input name="file" type="file" accept="image/png,.png" required></label><label>名称<input name="name" maxlength="80" required></label><label>采集角色<select name="role"><option value="scan">扫描帧</option><option value="dark">遮光参考</option><option value="flat">空窗参考</option></select></label><label>设备<input name="device" maxlength="80" required></label><label>曝光（微秒）<input name="exposure" type="number" min="1" max="10000000" required></label><p class="dialog-error" role="status"></p><div class="button-pair"><button type="button" data-close>关闭</button><button class="primary">导入</button></div></form></dialog>
+<dialog id="publish-dialog"><form id="calibration-form"><h2>发布标定</h2><label>标定名称<input name="name" maxlength="80" required></label><p class="dialog-error" role="status"></p><div class="button-pair"><button type="button" data-close>关闭</button><button class="primary">发布</button></div></form></dialog>
+<dialog id="verify-dialog"><form id="verify-form"><h2>核验交付包</h2><label>裁区 ZIP<input name="file" type="file" accept="application/zip,.zip" required></label><p class="dialog-error" role="status"></p><output id="verified"></output><div class="button-pair"><button type="button" data-close>关闭</button><button class="primary">核验</button></div></form></dialog>
+<script type="module" src="/desk.js"></script>
+</body></html>
